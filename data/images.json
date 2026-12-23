@@ -1,0 +1,7 @@
+[
+ {"id":"img_001","filename":"bell.png","title":"Vibrating bell","keywords":["bell","vibration","vibrating"],"description":"A bell vibrating to produce sound"},
+ {"id":"img_002","filename":"tuning_fork.png","title":"Tuning fork","keywords":["tuning fork","prong"],"description":"A vibrating tuning fork producing sound"},
+ {"id":"img_003","filename":"waves.png","title":"Sound waves","keywords":["wave","compression","rarefaction","frequency","amplitude"],"description":"Sound wave with compressions and rarefactions"},
+ {"id":"img_004","filename":"medium.png","title":"Sound needs a medium","keywords":["medium","vacuum","solid","liquid"],"description":"Sound travelling through a material medium, not through vacuum"},
+ {"id":"img_005","filename":"ear.png","title":"Human ear","keywords":["eardrum","hearing","cochlea","human ear"],"description":"Structure of the human ear and how we hear"}
+]

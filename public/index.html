@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tutor</title>
+<style>
+  :root{color-scheme:light;--bg:#eef3f6;--card:#fff;--ink:#132a3a;--muted:#5b7080;--line:#d3dee5;--accent:#0b7285;--on:#fff}
+  @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1a22;--card:#172631;--ink:#e6eef3;--muted:#98adbb;--line:#2b404e;--accent:#4cc2d4;--on:#08222a}}
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;display:flex;justify-content:center}
+  main{width:100%;max-width:780px;display:flex;flex-direction:column;padding:16px;gap:12px}
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px solid;border-image:repeating-linear-gradient(90deg,var(--accent) 0 2px,transparent 2px 6px,var(--accent) 6px 8px,transparent 8px 18px) 2;padding-bottom:12px}
+  h1{margin:0;font-size:1.5rem}
+  #status{color:var(--muted);font-size:.9rem;width:100%}
+  button,.upload{font:inherit;border:0;border-radius:8px;background:var(--accent);color:var(--on);padding:9px 16px;cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  .upload:focus-within,button:focus-visible,#q:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .upload input{position:absolute;opacity:0;width:1px}
+  #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+  .msg{max-width:85%;padding:12px 16px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .you{align-self:flex-end;background:var(--accent);color:var(--on);border-bottom-right-radius:3px}
+  .tutor{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:3px}
+  figure{margin:12px 0 0}
+  figure img{max-width:100%;max-height:220px;border-radius:8px;background:#fff}
+  figcaption,small{display:block;color:var(--muted);font-size:.85rem;margin-top:6px}
+  #chips{display:flex;flex-wrap:wrap;gap:8px}
+  #chips button{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:.9rem}
+  form{display:flex;gap:8px}
+  #q{flex:1;min-width:0;font:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style>
+<main>
+  <header>
+    <h1>AI Tutor</h1>
+    <label class="upload">Upload chapter PDF<input type="file" id="file" accept=".pdf"></label>
+    <div id="status" role="status">Upload a chapter to start asking questions.</div>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <div id="chips"></div>
+  <form id="form">
+    <input id="q" placeholder="Ask about the chapter" aria-label="Your question" maxlength="500" disabled>
+    <button id="send" disabled>Send</button>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let chips = [];
+let topicId, busy = false;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function setBusy(value) {
+  busy = value;
+  [$('q'), $('send'), ...chips].forEach(e => e.disabled = busy || !topicId);
+}
+async function api(url, options) {
+  const r = await fetch(url, options), j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+function open_(j) {
+  topicId = j.topicId;
+  localStorage.setItem('topicId', topicId);
+  $('log').replaceChildren();
+  $('status').textContent = `${j.name || 'Your chapter'} is ready: ${j.pages || '?'} pages, ${j.chunks} chunks`;
+  chips = j.suggestions.map(q => {
+    const b = el('button', q);
+    b.onclick = () => ask(q);
+    return b;
+  });
+  $('chips').replaceChildren(...chips);
+}
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  const body = new FormData();
+  body.append('file', file);
+  setBusy(true);
+  $('file').disabled = true;
+  $('status').textContent = `Reading ${file.name}…`;
+  try {
+    const j = await api('/upload', { method: 'POST', body });
+    open_(j);
+  } catch (e) {
+    $('status').textContent = e.message;
+  }
+  $('file').disabled = false;
+  $('file').value = '';
+  setBusy(false);
+};
+async function ask(question) {
+  if (!question || busy || !topicId) return;
+  setBusy(true);
+  const reply = el('div', 'Thinking…', 'msg tutor');
+  $('log').append(el('div', question, 'msg you'), reply);
+  reply.scrollIntoView();
+  try {
+    const j = await api('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topicId, question }) });
+    reply.textContent = j.answer;
+    if (j.image) {
+      const fig = el('figure', ''), img = el('img', '');
+      img.src = j.image.url;
+      img.alt = j.image.title;
+      img.onload = () => reply.scrollIntoView();
+      fig.append(img, el('figcaption', j.image.title));
+      reply.append(fig);
+    }
+    const pages = [...new Set(j.sources.flatMap(s => s.pages))].sort((a, b) => a - b);
+    if (pages.length) reply.append(el('small', 'Searched pages ' + pages.join(', ')));
+  } catch (e) {
+    reply.textContent = 'Could not answer: ' + e.message;
+  }
+  setBusy(false);
+  reply.scrollIntoView();
+  $('q').focus();
+}
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (busy || q.length < 2) return;
+  $('q').value = '';
+  ask(q);
+};
+// reopen the last document after a refresh
+const saved = localStorage.getItem('topicId');
+if (saved) api('/topic/' + saved).then(j => { open_(j); setBusy(false); })
+  .catch(() => localStorage.removeItem('topicId'));
+</script>
+</html>
