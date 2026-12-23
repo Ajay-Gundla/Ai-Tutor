@@ -1,6 +1,6 @@
 # AI Tutor: RAG chatbot with image retrieval (Node.js)
 
-**Demo video:** PASTE_LINK_HERE
+**Demo video:** https://drive.google.com/file/d/1G-ijdamKlWyh-cQPdQWkZx8xrbVJz7wr/view?usp=sharing
 
 Upload a chapter PDF and ask questions. Answers come from the chapter, with one related diagram when relevant.
 
